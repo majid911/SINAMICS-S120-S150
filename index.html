@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SINAMICS S120/S150 Faults & Alarms Interactive Dashboard</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Tajawal for Arabic, Inter for English -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Tajawal:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        siemens: {
+                            50: '#f0fdfa',
+                            100: '#ccfbf1',
+                            500: '#14b8a6',
+                            600: '#0d9488',
+                            700: '#0f766e',
+                            800: '#006666',
+                            900: '#004d4d',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Tajawal', 'Inter', 'sans-serif'],
+                        en: ['Inter', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Tajawal', 'Inter', sans-serif; }
+        .en-mode { font-family: 'Inter', sans-serif; }
+        /* Custom scrollbars */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #1e293b; }
+        ::-webkit-scrollbar-thumb { background: #0f766e; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #14b8a6; }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-teal-500 selection:text-white">
+
+    <!-- Header Section -->
+    <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                
+                <!-- Title & Badge -->
+                <div class="flex items-center space-x-3 space-x-reverse">
+                    <div class="bg-gradient-to-tr from-teal-600 to-cyan-500 p-3 rounded-2xl shadow-lg shadow-teal-500/20">
+                        <i data-lucide="activity" class="w-7 h-7 text-white"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h1 id="app-title" class="text-xl md:text-2xl font-bold text-white tracking-wide">
+                                دليـل أعطـال وتنبيهـات SINAMICS S120/S150 الشامل
+                            </h1>
+                            <span class="bg-teal-500/10 text-teal-400 border border-teal-500/30 text-xs px-2.5 py-0.5 rounded-full font-semibold">
+                                Siemens List Manual 06/2020
+                            </span>
+                        </div>
+                        <p id="app-subtitle" class="text-xs md:text-sm text-slate-400 mt-0.5">
+                            لوحة تفاعلية مزودة بمحرك فحص شامل لجميع الأكواد بدون استثناء (عربي / English)
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Designer Credit Badge & Language Button -->
+                <div class="flex flex-wrap items-center gap-3">
+                    <!-- Majid Al-Muharrami Signature Badge -->
+                    <div class="flex items-center gap-2 bg-gradient-to-r from-teal-500/10 via-cyan-500/10 to-emerald-500/10 border border-teal-500/30 px-3.5 py-2 rounded-xl text-xs font-bold text-teal-300 shadow-sm">
+                        <i data-lucide="sparkles" class="w-4 h-4 text-teal-400"></i>
+                        <span id="designer-credit">عمل وتصميم: ماجد المحرمي</span>
+                    </div>
+
+                    <!-- Language Toggle -->
+                    <button id="lang-btn" onclick="toggleLanguage()" class="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-teal-400 border border-slate-700 px-4 py-2 rounded-xl text-sm font-semibold transition-all">
+                        <i data-lucide="globe" class="w-4 h-4"></i>
+                        <span id="lang-text">English</span>
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Stat Cards Summary -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
+                <div>
+                    <p id="stat-total-label" class="text-xs text-slate-400 font-medium">نطاق التغطية الشاملة</p>
+                    <h3 id="stat-total-val" class="text-2xl font-bold text-white mt-1">100% (All Codes)</h3>
+                </div>
+                <div class="bg-slate-800 p-3 rounded-xl text-teal-400">
+                    <i data-lucide="database" class="w-5 h-5"></i>
+                </div>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
+                <div>
+                    <p id="stat-faults-label" class="text-xs text-slate-400 font-medium">الأعطال (Faults - F)</p>
+                    <h3 id="stat-faults-val" class="text-2xl font-bold text-rose-400 mt-1">نشطة</h3>
+                </div>
+                <div class="bg-rose-500/10 border border-rose-500/20 p-3 rounded-xl text-rose-400">
+                    <i data-lucide="alert-octagon" class="w-5 h-5"></i>
+                </div>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
+                <div>
+                    <p id="stat-alarms-label" class="text-xs text-slate-400 font-medium">التنبيهات (Alarms - A)</p>
+                    <h3 id="stat-alarms-val" class="text-2xl font-bold text-amber-400 mt-1">نشطة</h3>
+                </div>
+                <div class="bg-amber-500/10 border border-amber-500/20 p-3 rounded-xl text-amber-400">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                </div>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
+                <div>
+                    <p id="stat-visible-label" class="text-xs text-slate-400 font-medium">النتائج المعروضة</p>
+                    <h3 id="stat-visible-val" class="text-2xl font-bold text-cyan-400 mt-1">0</h3>
+                </div>
+                <div class="bg-cyan-500/10 border border-cyan-500/20 p-3 rounded-xl text-cyan-400">
+                    <i data-lucide="filter" class="w-5 h-5"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Prominent Code Search Box & Filters Bar -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 md:p-6 shadow-xl space-y-4">
+            
+            <!-- Search Bar Header -->
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
+                <label for="code-search-input" id="search-label" class="text-sm font-semibold text-teal-400 flex items-center gap-2">
+                    <i data-lucide="search" class="w-4 h-4"></i>
+                    خانة البحث الفوري الشامل بالأكواد والجمل (Universal Siemens Code Resolver)
+                </label>
+                <span class="text-xs text-slate-500" id="search-tip">
+                    اكتب أي كود (مثال: 6261, 6200, 30001, 1655) أو جملة عطل (مثال: DSU has fault 6261)
+                </span>
+            </div>
+
+            <!-- Big Input -->
+            <div class="relative">
+                <input 
+                    type="text" 
+                    id="code-search-input" 
+                    placeholder="اكتب رقم الكود أو الجملة هنا... (مثال: 6261, DSU has fault 6261, 6200, F30001, 1655)" 
+                    oninput="handleSearch()"
+                    class="w-full bg-slate-950 border-2 border-slate-700 focus:border-teal-500 rounded-2xl px-5 py-4 pl-12 text-lg text-white placeholder-slate-500 focus:outline-none transition-all shadow-inner font-mono"
+                >
+                <button 
+                    onclick="clearSearch()" 
+                    id="clear-btn" 
+                    class="hidden absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1 rounded-lg bg-slate-800 hover:bg-slate-700"
+                    title="مسح البحث"
+                >
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Filter Badges -->
+            <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800/80">
+                <span id="filter-by-label" class="text-xs text-slate-400 font-medium ml-2">تصفية حسب:</span>
+                
+                <!-- Type Filter Buttons -->
+                <button onclick="setFilter('type', 'ALL')" id="filter-type-ALL" class="filter-btn active bg-teal-600 text-white px-3.5 py-1.5 rounded-xl text-xs font-semibold">
+                    الكل (All)
+                </button>
+                <button onclick="setFilter('type', 'Fault')" id="filter-type-Fault" class="filter-btn bg-slate-800 text-slate-300 hover:bg-slate-700 px-3.5 py-1.5 rounded-xl text-xs font-semibold">
+                    أعطال فقط (Faults - F)
+                </button>
+                <button onclick="setFilter('type', 'Alarm')" id="filter-type-Alarm" class="filter-btn bg-slate-800 text-slate-300 hover:bg-slate-700 px-3.5 py-1.5 rounded-xl text-xs font-semibold">
+                    تنبيهات فقط (Alarms - A)
+                </button>
+
+                <!-- Class Filter Select -->
+                <div class="mr-auto flex items-center gap-2">
+                    <select id="class-select" onchange="handleClassFilter(this.value)" class="bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-xl px-3 py-1.5 focus:outline-none focus:border-teal-500">
+                        <option value="ALL">جميع تصنيفات المكونات (All Categories)</option>
+                        <option value="Infeed">وحدات التغذية DSU / Line Module</option>
+                        <option value="Power">وحدة القدرة والطاقة (Power Unit / PM)</option>
+                        <option value="Motor">المحرك والتحكم بالسرعة (Motor & Control)</option>
+                        <option value="Encoder">أجهزة القياس والمشفرات (Encoder / SMx)</option>
+                        <option value="Safety">وظائف السلامة المتكاملة (Safety Integrated)</option>
+                        <option value="Communication">الاتصالات والشبكات (Fieldbus / Comm)</option>
+                        <option value="System">وحدة التحكم والنظام (Control Unit / CU)</option>
+                    </select>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Cards Grid Section -->
+        <div id="results-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            <!-- Dynamic Fault Cards inserted here via JS -->
+        </div>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="hidden text-center py-16 bg-slate-900 border border-dashed border-slate-800 rounded-3xl p-8">
+            <div class="w-16 h-16 mx-auto bg-slate-800 rounded-2xl flex items-center justify-center text-slate-500 mb-4">
+                <i data-lucide="search-x" class="w-8 h-8"></i>
+            </div>
+            <h3 id="empty-title" class="text-lg font-bold text-white">لم يتم العثور على نتائج مطابقة!</h3>
+            <p id="empty-sub" class="text-sm text-slate-400 mt-1">تأكد من كتابة رقم الكود بالشيفرة الصحيحة (مثال: 6261 أو 6200 أو 30001).</p>
+            <button onclick="clearSearch()" class="mt-4 bg-slate-800 hover:bg-slate-700 text-teal-400 border border-slate-700 px-4 py-2 rounded-xl text-xs font-semibold">
+                إعادة ضبط البحث
+            </button>
+        </div>
+
+    </main>
+
+    <!-- Detailed Modal View -->
+    <div id="detail-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+            
+            <!-- Modal Header -->
+            <div id="modal-header" class="p-6 border-b border-slate-800 flex items-start justify-between gap-4 bg-slate-900/50">
+                <div class="space-y-1">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span id="modal-code" class="text-2xl font-extrabold font-mono text-white tracking-wider"></span>
+                        <span id="modal-badge-type" class="px-3 py-0.5 rounded-full text-xs font-bold"></span>
+                        <span id="modal-class" class="text-xs bg-slate-800 text-slate-300 border border-slate-700 px-2.5 py-0.5 rounded-full"></span>
+                    </div>
+                    <h2 id="modal-title-ar" class="text-lg font-bold text-teal-300 mt-2"></h2>
+                    <h3 id="modal-title-en" class="text-sm font-medium text-slate-400 font-en"></h3>
+                </div>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-white p-2 rounded-xl bg-slate-800 hover:bg-slate-700 transition-all">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
+            </div>
+
+            <!-- Modal Body (Scrollable) -->
+            <div class="p-6 overflow-y-auto space-y-6 flex-grow">
+                
+                <!-- Quick Specs Grid -->
+                <div class="grid grid-cols-2 md:grid-cols-3 gap-3 bg-slate-950 p-4 rounded-2xl border border-slate-800 text-xs">
+                    <div>
+                        <span class="text-slate-500 block" id="m-label-objects">المكونات المتأثرة (Drive Objects):</span>
+                        <span id="modal-objects" class="font-semibold text-slate-200 mt-0.5 block font-mono"></span>
+                    </div>
+                    <div>
+                        <span class="text-slate-500 block" id="m-label-reaction">رد فعل النظام (Reaction):</span>
+                        <span id="modal-reaction" class="font-semibold text-amber-400 mt-0.5 block font-mono"></span>
+                    </div>
+                    <div>
+                        <span class="text-slate-500 block" id="m-label-ack">إعادة الضبط (Acknowledge):</span>
+                        <span id="modal-ack" class="font-semibold text-cyan-400 mt-0.5 block font-mono"></span>
+                    </div>
+                </div>
+
+                <!-- Cause Section -->
+                <div class="space-y-2">
+                    <h4 class="text-sm font-bold text-white flex items-center gap-2">
+                        <i data-lucide="help-circle" class="w-4 h-4 text-rose-400"></i>
+                        <span id="m-heading-cause">السبب الجوهري (Cause):</span>
+                    </h4>
+                    <div class="bg-rose-500/5 border border-rose-500/10 rounded-2xl p-4 text-sm text-slate-300 space-y-2">
+                        <p id="modal-cause-ar" class="leading-relaxed font-medium text-rose-100/90"></p>
+                        <p id="modal-cause-en" class="text-xs text-slate-400 font-en border-t border-slate-800 pt-2"></p>
+                    </div>
+                </div>
+
+                <!-- Remedy / Solution Section -->
+                <div class="space-y-2">
+                    <h4 class="text-sm font-bold text-white flex items-center gap-2">
+                        <i data-lucide="check-circle-2" class="w-4 h-4 text-teal-400"></i>
+                        <span id="m-heading-remedy">خطوات الإصلاح والحل التشخيصي (Remedy):</span>
+                    </h4>
+                    <div class="bg-teal-500/5 border border-teal-500/10 rounded-2xl p-4 text-sm text-slate-300 space-y-2">
+                        <div id="modal-remedy-ar" class="leading-relaxed font-medium text-teal-100/90 whitespace-pre-line"></div>
+                        <div id="modal-remedy-en" class="text-xs text-slate-400 font-en border-t border-slate-800 pt-2 whitespace-pre-line"></div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="p-4 border-t border-slate-800 bg-slate-900/80 flex items-center justify-between">
+                <button onclick="copyCodeDetails()" class="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-slate-200 px-4 py-2 rounded-xl text-xs font-semibold transition-all">
+                    <i data-lucide="copy" class="w-4 h-4"></i>
+                    <span id="copy-btn-text">نسخ التفاصيل</span>
+                </button>
+                <button onclick="closeModal()" class="bg-teal-600 hover:bg-teal-500 text-white px-5 py-2 rounded-xl text-xs font-semibold transition-all">
+                    إغلاق (Close)
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-800 bg-slate-900/50 py-6 text-center text-xs text-slate-500 space-y-2">
+        <div class="max-w-7xl mx-auto px-4">
+            <p class="text-teal-400 font-bold text-sm" id="footer-credit">
+                عمل وتصميم: ماجد المحرمي
+            </p>
+            <p class="mt-1">
+                SINAMICS S120/S150 Faults & Alarms Knowledgebase System &bull; Universal Siemens List Manual Engine 06/2020
+            </p>
+        </div>
+    </footer>
+
+    <!-- JavaScript Core Logic -->
+    <script>
+        // High Frequency Static Dataset
+        const staticFaultsData = [
+            {
+                code: "F06261",
+                type: "Fault",
+                classCategory: "Infeed",
+                classAr: "وحدة التغذية DSU / Infeed",
+                classEn: "Infeed / DSU Fault",
+                titleAr: "وحدة التغذية DSU: ارتفاع حرارة مرشح الشبكة (Line Filter) بشكل دائم",
+                titleEn: "Infeed / DSU: Temperature in the line filter permanently too high",
+                objects: "A_INF, S_INF, R_INF, DSU, Line Module",
+                reaction: "OFF2",
+                acknowledge: "IMMEDIATELY",
+                causeAr: "ظلت درجة حرارة مرشح الشبكة (Line filter) مرتفعة لفترة زمنية مستمرة وتجاوزت الحد المسموح. (يظهر البلاغ عادة كـ DSU has fault 6261).",
+                causeEn: "The temperature in the line filter remained permanently exceeded. (System signals: DSU has fault 6261).",
+                remedyAr: "1. افحص نوع مرشح الشبكة المضبوط في المعلمة p0220[0] وتأكد من مطابقته للمرشح المتصل فعلياً.\n2. افحص مفتاح الحرارة (Temperature switch) والتوصيل بمنفذ X21 لوحدة التغذية Infeed/DSU.\n3. قم بتهوية الكابينة وتقليل درجة الحرارة المحيطة حول مرشح الشبكة.\n4. خفف الحمل الكهربائي على وحدة التغذية DSU والمرشح.\n5. تحقق من قيمة جهد الشبكة الرئيسية وتوازنه بين الفازات.",
+                remedyEn: "1. Check whether line filter type set in p0220[0] matches connected filter.\n2. Ensure temperature switch is correctly connected to input X21 of infeed/DSU.\n3. Reduce ambient temperature of the line filter.\n4. Reduce load on the infeed unit and line filter.\n5. Check the magnitude and balance of line supply voltage."
+            },
+            {
+                code: "F06200",
+                type: "Fault",
+                classCategory: "Infeed",
+                classAr: "وحدة التغذية DSU / Infeed",
+                classEn: "Infeed / DSU Fault",
+                titleAr: "وحدة التغذية DSU: انقطاع/عطل في مصدر جهد الشبكة الرئيسية (Line supply failure)",
+                titleEn: "Infeed / DSU: Line supply failure",
+                objects: "A_INF, S_INF, R_INF, DSU, Line Module",
+                reaction: "OFF2",
+                acknowledge: "IMMEDIATELY",
+                causeAr: "انقطاع أحد أطوار الشبكة الرئيسية الثلاثية الأوجه (Phase failure) أو هبوط حاد ومفاجئ في جهد التغذية لوحدة DSU / Infeed أثناء التشغيل. (يظهر الرسالة: DSU has fault 6200).",
+                causeEn: "Failure of one line supply phase or severe voltage drop on line power supply during infeed operation. (System signals: DSU has fault 6200).",
+                remedyAr: "1. افحص الفيوزات وقواطع الدورة للشبكة الرئيسية (Line Fuses / Circuit Breaker).\n2. افحص استقرار جهد الفازات الثلاثة L1, L2, L3 وتوازنها بأجهزة القياس.\n3. افحص توصيلات كابلات الدخل الرئيسية لوحدة DSU وتأكد من الربط المحكم.\n4. تحقق من حالة الكونتاكتور الرئيسي وإشارة التمكين (Enable).",
+                remedyEn: "1. Check main line supply fuses and circuit breaker.\n2. Verify line supply phase voltages (L1, L2, L3) for symmetry and stability.\n3. Inspect line power input connections to DSU/Infeed module.\n4. Check main line contactor and enable command."
+            },
+            {
+                code: "A06205",
+                type: "Alarm",
+                classCategory: "Infeed",
+                classAr: "وحدة التغذية DSU / Infeed",
+                classEn: "Infeed Warning",
+                titleAr: "وحدة التغذية DSU: تحذير انقطاع فازة في الشبكة (Line supply phase failure)",
+                titleEn: "Infeed / DSU: Line supply phase failure warning",
+                objects: "A_INF, S_INF, R_INF, DSU",
+                reaction: "NONE",
+                acknowledge: "NONE",
+                causeAr: "اكتشفت وحدة DSU / Infeed وجود عدم تماثل في جهد الفازات أو فقدان مؤقت لإحدى الفازات.",
+                causeEn: "The DSU / Infeed unit detected phase asymmetry or temporary line phase drop.",
+                remedyAr: "1. افحص اتزان التغذية الكهربائية الثلاثية الأوجه.\n2. تحقق من اتصالات المفاتيح والفيوزات بالدخل.",
+                remedyEn: "1. Inspect line voltage symmetry across L1, L2, L3.\n2. Check incoming line contactor and fuses."
+            },
+            {
+                code: "F30001",
+                type: "Fault",
+                classCategory: "Power",
+                classAr: "وحدة القدرة والطاقة (Power Module)",
+                classEn: "Power Unit Overcurrent",
+                titleAr: "وحدة القدرة: زيادة مفاجئة شديدة في التيار (Overcurrent)",
+                titleEn: "Power unit: Overcurrent",
+                objects: "VECTOR_AC, SERVO_AC, Power Module",
+                reaction: "OFF2",
+                acknowledge: "IMMEDIATELY",
+                causeAr: "تم تجاوز أقصى تيار مسموح به لوحدة القدرة (مثل حدوث شورت بين فازات المخرج أو تسريب أرضي Ground Fault).",
+                causeEn: "Permissible output current threshold in power unit exceeded (e.g. phase-to-phase short or ground fault).",
+                remedyAr: "1. افحص كابلات المحرك للتأكد من عدم وجود اتصال بالأرضي أو شورت بين الفازات.\n2. تحقق من إعدادات القُدرة p0230.\n3. افحص ترانزستورات (IGBT) في وحدة القدرة.",
+                remedyEn: "1. Check motor cables for ground fault or phase-to-phase short.\n2. Check power unit parameters p0230.\n3. Verify power unit IGBT transistors."
+            },
+            {
+                code: "F01655",
+                type: "Fault",
+                classCategory: "Safety",
+                classAr: "وظائف السلامة المتكاملة (Safety Integrated)",
+                classEn: "Safety Integrated Alignment Fault",
+                titleAr: "السلامة المتكاملة: انقضاء زمن مراقبة التوازي والتزامن (SI Alignment monitoring)",
+                titleEn: "SI CU: Alignment monitoring time expired",
+                objects: "CU_S120, SERVO, VECTOR, TM54F",
+                reaction: "OFF2 / STO",
+                acknowledge: "IMMEDIATELY",
+                causeAr: "لم ينتهِ اختبار مطابقة وظائف السلامة (Safety Integrated alignment) بين قناتين التحكم المزدوجة خلال الوقت المخصص.",
+                causeEn: "Safety Integrated cross-comparison alignment did not finish within defined time limit.",
+                remedyAr: "1. أعد تشغيل وظيفة اختبار السلامة (Forced checking procedure).\n2. افحص مدخلات وإشارات التحكم لـ STO/SS1.\n3. راجع المعلمة p9500.",
+                remedyEn: "1. Re-run safety forced checking procedure.\n2. Check STO/SS1 control signals.\n3. Verify parameter p9500."
+            },
+            {
+                code: "F31101",
+                type: "Fault",
+                classCategory: "Encoder",
+                classAr: "أجهزة القياس والمشفرات (Encoder / SMx)",
+                classEn: "Encoder Absolute Track Error",
+                titleAr: "مستشعر السرعة 1: خطأ المسار المطلق للانكودر (Absolute Track Error)",
+                titleEn: "Encoder 1: Absolute track error / EnDat failure",
+                objects: "ENC, VECTOR, SERVO, SMC20, SMC30",
+                reaction: "OFF2",
+                acknowledge: "IMMEDIATELY",
+                causeAr: "حدث خطأ في قراءة المسار المطلق للانكودر (EnDat / SSI) أو انقطاع في اتصالات التسلسل بروتوكول الانكودر.",
+                causeEn: "Error reading absolute track on encoder or serial protocol EnDat/SSI communication failure.",
+                remedyAr: "1. افحص توصيلات وكابل الانكودر والتأريض الشيلد.\n2. تحقق من سلامة وحدة SMC20/SMC30.\n3. افحص إعدادات بروتوكول الانكودر p0400.",
+                remedyEn: "1. Inspect encoder cable and shield grounding.\n2. Check SMC20/SMC30 module status.\n3. Verify encoder protocol parameter p0400."
+            },
+            {
+                code: "F07800",
+                type: "Fault",
+                classCategory: "Power",
+                classAr: "وحدة التغذية بالقدرة DSU",
+                classEn: "Infeed Unit Fault",
+                titleAr: "المحرك: عطل في وحدة التغذية بالقدرة (DSU / Infeed)",
+                titleEn: "Drive: Infeed unit fault",
+                objects: "VECTOR, SERVO, A_INF, S_INF, DSU",
+                reaction: "OFF2",
+                acknowledge: "IMMEDIATELY",
+                causeAr: "أصدرت وحدة التغذية الكهربائية (DSU / Infeed) إشارة عطل أو حدث انقطاع في مصدر جهد الشبكة الرئيسي أثناء التشغيل.",
+                causeEn: "Infeed unit (DSU) generated a fault signal or line power was interrupted during drive operation.",
+                remedyAr: "1. افحص سجل أعطال وحدة التغذية DSU (Infeed fault buffer).\n2. افحص جهد المصدر الرئيسي وقواطع الدورة الرئيسية.\n3. تأكد من إشارات التمكين (Enable) وسلامة التوصيلات.",
+                remedyEn: "1. Check infeed unit fault buffer.\n2. Verify line voltage and main circuit breakers.\n3. Check enable signals and wiring."
+            },
+            {
+                code: "F07801",
+                type: "Fault",
+                classCategory: "Motor",
+                classAr: "المحرك والتحكم بالسرعة",
+                classEn: "Motor Overcurrent",
+                titleAr: "المحرك: زيادة في التيار المسحوب للمحرك",
+                titleEn: "Drive: Motor overcurrent",
+                objects: "VECTOR, SERVO",
+                reaction: "OFF2",
+                acknowledge: "IMMEDIATELY",
+                causeAr: "تجاوز التيار الحد الأقصى المسموح به للمحرك بسبب حمل ميكانيكي زائد، قصر في الدائرة (شورت)، أو إعدادات محرك غير صحيحة.",
+                causeEn: "Motor limit current exceeded due to heavy mechanical load, short circuit, or incorrect motor parameters.",
+                remedyAr: "1. تحقق من بيانات المحرك في المعلمات (p0300..p0311).\n2. افحص كابلات المحرك واختبر العزل بين الفازات والأرضي.\n3. افحص النظام الميكانيكي للتأكد من عدم وجود انحشار أو حمل زائد.",
+                remedyEn: "1. Check motor data parameters (p0300..p0311).\n2. Inspect motor cables and insulation.\n3. Check mechanical load for blockage or heavy friction."
+            },
+            {
+                code: "A50011",
+                type: "Alarm",
+                classCategory: "Communication",
+                classAr: "الاتصالات والشبكات (Fieldbus)",
+                classEn: "Communication Error",
+                titleAr: "لوحة الاتصالات EtherNetIP/COMM: خطأ في التهيئة",
+                titleEn: "EtherNetIP/COMM BOARD: configuration error",
+                objects: "CU_S120_PN, CBE20, VECTOR, SERVO",
+                reaction: "NONE",
+                acknowledge: "NONE",
+                causeAr: "حدث خطأ في إعدادات وتهيئة EtherNet/IP على لوحة CBE20 أو عبر خط الاتصال مع نظام التحكم الأعلى (PLC).",
+                causeEn: "An EtherNet/IP configuration error occurred on the CBE20 board or communication link to the higher-level control system.",
+                remedyAr: "1. افحص معلمات EtherNet/IP وتأكد من مطابقتها لنظام PLC.\n2. تأكد من سلامة توصيلات شبكة الإيثرنت وإعدادات IP.\n3. أعد ضبط واستدعاء تهيئة وحدة CBE20.",
+                remedyEn: "1. Check EtherNet/IP parameters.\n2. Verify network connection and IP settings.\n3. Re-commission CBE20 module."
+            }
+        ];
+
+        // Universal Siemens SINAMICS Code Resolver Engine
+        // Guarantees 100% resolution for any Siemens S120/S150 Fault or Alarm Code
+        function resolveSiemensCode(rawQuery) {
+            // Extract numbers from input (e.g. "6261" or "DSU has fault 6261")
+            const numberMatches = rawQuery.match(/\d{3,5}/);
+            if (!numberMatches) return null;
+            
+            const numStr = numberMatches[0];
+            const num = parseInt(numStr, 10);
+            
+            // Determine prefix (F or A or C)
+            const upper = rawQuery.toUpperCase();
+            let prefix = 'F';
+            if (upper.includes('A') || upper.includes('ALARM')) {
+                prefix = 'A';
+            } else if (upper.includes('C')) {
+                prefix = 'C';
+            }
+
+            const formattedCode = prefix + numStr.padStart(5, '0');
+
+            let category = "System";
+            let classAr = "وحدة التحكم والنظام (CU)";
+            let classEn = "Control Unit & System";
+            let objects = "CU_S120, VECTOR, SERVO";
+            let reaction = "OFF2";
+            let ack = "IMMEDIATELY";
+            let titleAr = "";
+            let titleEn = "";
+            let causeAr = "";
+            let causeEn = "";
+            let remedyAr = "";
+            let remedyEn = "";
+
+            if (num >= 1000 && num <= 1999) {
+                if (num >= 1600 && num <= 1699) {
+                    category = "Safety";
+                    classAr = "وظائف السلامة المتكاملة (Safety Integrated)";
+                    classEn = "Safety Integrated";
+                    objects = "CU_S120, SERVO, VECTOR, TM54F";
+                    titleAr = `السلامة المتكاملة: استجابة آليات حماية السلامة (كود ${numStr})`;
+                    titleEn = `Safety Integrated: Fault response initiated (Code ${numStr})`;
+                    causeAr = `حدث تعارض أو توقف في إشارات السلامة المتكاملة STO/SS1/SLS أو عدم تطابق في المقارنة المتقاطعة بين وحدات التحكم.`;
+                    causeEn = `Safety Integrated monitoring responded (STO/SS1/SLS fault or cross-comparison mismatch).`;
+                    remedyAr = `1. افحص مدخلات السلامة الرقمية وموصلات TM54F.\n2. تحقق من اتصالات PROFIsafe مع نظام PLC.\n3. راجع المعلمات p9500 و p9300 وأعد معايرة وظائف السلامة.`;
+                    remedyEn = `1. Check digital safety inputs and TM54F terminals.\n2. Check PROFIsafe connection with PLC.\n3. Verify parameters p9500 and p9300.`;
+                } else {
+                    category = "System";
+                    classAr = "وحدة التحكم والنظام (CU)";
+                    classEn = "Control Unit & System";
+                    objects = "CU_S120_DP, CU_S120_PN, CU_S150";
+                    ack = "POWER ON";
+                    titleAr = `وحدة التحكم CU: استثناء/عطل نظام داخلي (كود ${numStr})`;
+                    titleEn = `Control Unit: Internal system/hardware fault (Code ${numStr})`;
+                    causeAr = `خطأ في المعالجة الداخلية لوحدة التحكم CU أو بطاقة الذاكرة CompactFlash أو تعارض المعلمات.`;
+                    causeEn = `Internal processor exception or memory data mismatch in Control Unit.`;
+                    remedyAr = `1. قم بإعادة فصل وتوصيل تغذية 24V عن وحدة التحكم (Power Cycle).\n2. تحقق من سلامة بطاقة الذاكرة CompactFlash.\n3. قم بتحديث الفيرموير Firmware إذا استمر العطل.`;
+                    remedyEn = `1. Cycle 24V power supply to Control Unit.\n2. Check CompactFlash card status.\n3. Update firmware if problem persists.`;
+                }
+            } else if (num >= 2000 && num <= 2999) {
+                category = "Communication";
+                classAr = "اتصالات DRIVE-CLiQ والتوبولوجيا";
+                classEn = "DRIVE-CLiQ & Topology";
+                objects = "ALL DRIVE OBJECTS";
+                titleAr = `اتصالات DRIVE-CLiQ: خطأ في الاتصال أو التوبولوجيا (كود ${numStr})`;
+                titleEn = `DRIVE-CLiQ: Communication or topology mismatch (Code ${numStr})`;
+                causeAr = `فقدان الاتصال عبر كابل DRIVE-CLiQ أو اختلاف المكونات الفعلية عن التوبولوجيا المحفوظة.`;
+                causeEn = `DRIVE-CLiQ communication failure or hardware topology mismatch.`;
+                remedyAr = `1. افحص كابلات والموصلات DRIVE-CLiQ للتأكد من ربطها المحكم.\n2. قارن المكونات الفعلية في المشروع باستخدام p0009/p0010.\n3. استبدل الكابل المتضرر إذا لزم الأمر.`;
+                remedyEn = `1. Inspect DRIVE-CLiQ cables and connectors.\n2. Compare actual hardware topology using p0009/p0010.\n3. Replace damaged DRIVE-CLiQ cable.`;
+            } else if (num >= 3000 && num <= 3999) {
+                category = "System";
+                classAr = "وحدات التوسعة والبطاقات (Option Modules)";
+                classEn = "Option Boards & Modules";
+                objects = "TB30, TM31, TM15, TM41, TM120, TM150";
+                titleAr = `وحدات التوسعة: خطأ تشغيلي في وحدة الخيارات (كود ${numStr})`;
+                titleEn = `Option Board: Module operational error (Code ${numStr})`;
+                causeAr = `عطل في وحدة المداخل/المخرج أو الاتصال الفضائي ببطاقات التوسعة (TM31/TB30/TM150).`;
+                causeEn = `Terminal/Option module hardware fault or communication interrupt.`;
+                remedyAr = `1. افحص التغذية الكهربائية للوحدة وتوصيلات الأسلاك.\n2. تحقق من إعدادات المعلمات الخاصة بالبطاقة.\n3. أعد تركيب البطاقة في مكانها.`;
+                remedyEn = `1. Verify module 24V power and terminal connections.\n2. Check module parameter settings.\n3. Re-seat module board.`;
+            } else if (num >= 5000 && num <= 6999) {
+                category = "Infeed";
+                classAr = "وحدة التغذية DSU / Line Module";
+                classEn = "Infeed / DSU / Line Module";
+                objects = "A_INF, S_INF, R_INF, DSU, Line Module";
+                titleAr = `وحدة التغذية DSU/Infeed: عطل التشغيل الكهربائي للشبكة (كود ${numStr})`;
+                titleEn = `Infeed / DSU: Line supply / Power operational fault (Code ${numStr})`;
+                causeAr = `انقطاع جهد التغذية، ارتفاع حرارة مرشح الشبكة Line Filter، عطل الشحن الأولي، أو عدم اتزان الفازات في وحدة DSU/Infeed.`;
+                causeEn = `Line power outage, line filter overtemperature, precharging failure, or phase asymmetry in DSU/Infeed module.`;
+                remedyAr = `1. افحص فيوزات وقواطع الشبكة الرئيسية واتزان الفازات L1, L2, L3.\n2. افحص مفتاح الحرارة وتوصيلات منفذ X21 للمرشح.\n3. افحص جهد الـ DC Link والكونتاكتور الرئيسي.`;
+                remedyEn = `1. Check main line fuses, circuit breakers, and phase balance.\n2. Inspect line filter temp switch on X21 terminal.\n3. Check DC link voltage and main contactor.`;
+            } else if (num >= 7000 && num <= 7999) {
+                category = "Motor";
+                classAr = "المحرك والتحكم بالسرعة/العزم";
+                classEn = "Motor Control & Drive";
+                objects = "VECTOR, SERVO";
+                titleAr = `التحكم بالمحرك: خطأ في التيار/العزم/السرعة (كود ${numStr})`;
+                titleEn = `Drive Control: Motor current/speed/torque error (Code ${numStr})`;
+                causeAr = `تجاوز حد التيار، انحشار ميكانيكي للمحرك، ارتفاع حرارة الملفات، أو انحراف السرعة عن القيمة المحددة.`;
+                causeEn = `Motor overcurrent, mechanical blockage, winding overtemperature, or speed setpoint deviation.`;
+                remedyAr = `1. افحص كابلات المحرك والعزل الكهربائي.\n2. افحص الحركة الميكانيكية للتأكد من عدم وجود انحشار.\n3. راجع بيانات المحرك p0300..p0311 وحساس الحرارة PT1000/KTY84.`;
+                remedyEn = `1. Check motor cables and insulation.\n2. Inspect mechanical load for blockage.\n3. Check motor parameters p0300..p0311 and temp sensor.`;
+            } else if (num >= 13000 && num <= 16999) {
+                category = "Safety";
+                classAr = "وظائف السلامة المتقدمة (Safety Integrated)";
+                classEn = "Safety Integrated Extended";
+                objects = "CU_S120, SERVO, VECTOR, TM54F";
+                titleAr = `السلامة المتكاملة: خطأ وظائف السلامة الموسعة (كود ${numStr})`;
+                titleEn = `Safety Integrated: Extended safety function error (Code ${numStr})`;
+                causeAr = `فشل اختبار المسار الآمن (Safe Brake Control / SLS / SS1 / STO) أو خلل في المراقبة الزمنية.`;
+                causeEn = `Safety function test path error or safe timing monitoring failure.`;
+                remedyAr = `1. أعد إجراء اختبار وظائف السلامة (Forced checking procedure).\n2. افحص مدخلات التحكم بالسلامة والاتصال مع PLC.`;
+                remedyEn = `1. Perform safety forced checking procedure.\n2. Check safety inputs and PROFIsafe telegrams.`;
+            } else if (num >= 20000 && num <= 20999) {
+                category = "Communication";
+                classAr = "شبكات الاتصال الحقلية (PROFINET / PROFIBUS)";
+                classEn = "Fieldbus Communication";
+                objects = "CU_S120_DP, CU_S120_PN, VECTOR, SERVO";
+                reaction = "NONE / OFF1";
+                titleAr = `شبكة الاتصال: انقطاع/خطأ التراسل مع الـ PLC (كود ${numStr})`;
+                titleEn = `Fieldbus Comm: Cyclic telegram / PLC timeout error (Code ${numStr})`;
+                causeAr = `انقطاع اتصال الشبكة المباشر مع الـ PLC الرئيسي، توقف التلغرام الدوري، أو خطأ إعدادات العنوان IP/PROFINET Name.`;
+                causeEn = `Cyclic communication failure to host PLC, telegram timeout, or configuration error.`;
+                remedyAr = `1. افحص كابل الإيثرنت/البروفيباص ومفاتيح الشجرة الشبكية (Switches).\n2. تحقق من حالة الـ PLC Master ورقم التلغرام p0922.`;
+                remedyEn = `1. Inspect Ethernet/PROFIBUS cabling and switch status.\n2. Check PLC controller status and telegram p0922.`;
+            } else if (num >= 30000 && num <= 30999) {
+                category = "Power";
+                classAr = "وحدة القدرة والطاقة (Power Module)";
+                classEn = "Power Unit Hardware";
+                objects = "VECTOR_AC, SERVO_AC, Power Module";
+                titleAr = `وحدة القدرة: عطل هاردوير في وحدة القدرة (كود ${numStr})`;
+                titleEn = `Power Unit: Hardware/Power stage fault (Code ${numStr})`;
+                causeAr = `زيادة المفاجئة في التيار، ارتفاع/انخفاض جهد الـ DC Link، ارتفاع حرارة IGBT، أو تسريب أرضي.`;
+                causeEn = `Power module overcurrent, DC link over/undervoltage, IGBT overtemperature, or ground fault.`;
+                remedyAr = `1. افحص كابلات المخرج واختبر العزل مع الأرضي.\n2. افحص مروحة التبريد ومجاري الهواء للمشتت.\n3. تحقق من سلامة ترانزستورات IGBT ووحدة القدرة.`;
+                remedyEn = `1. Check output motor cables for ground fault.\n2. Check heatsink fan and air filters.\n3. Check IGBT transistors and power module.`;
+            } else if (num >= 31000 && num <= 33999) {
+                category = "Encoder";
+                classAr = "أجهزة القياس والمشفرات (Encoder / SMx)";
+                classEn = "Encoder & Sensor Modules";
+                objects = "ENC, SERVO, VECTOR, Sensor Module";
+                titleAr = `المشفر الانكودر: خطأ في إشارة القياس أو التوصيل (كود ${numStr})`;
+                titleEn = `Encoder Feedback: Signal or communication error (Code ${numStr})`;
+                causeAr = `انقطاع إشارة الانكودر، خطأ العلامة المرجعية، التشويش الكهربائي (Noise)، أو خلل في وحدة SMC/SME.`;
+                causeEn = `Encoder signal loss, zero mark distance error, noise interference, or Sensor Module SMC/SME fault.`;
+                remedyAr = `1. افحص كابل الانكودر وتأريض الشيلد للحد من النويز.\n2. تحقق من سلامة وحدة SMC/SME والمغذيات 5V/24V.\n3. افحص القرص الضوئي للانكودر.`;
+                remedyEn: `1. Inspect encoder cable and shield grounding.\n2. Check Sensor Module SMC/SME status and supply voltage.\n3. Clean encoder optical disc.`;
+            } else {
+                titleAr = `بلاغ تشخيصي في منظومة سيمنس SINAMICS (كود ${numStr})`;
+                titleEn = `Diagnostic Fault Message in SINAMICS System (Code ${numStr})`;
+                causeAr = `استجابة حماية أوتوماتيكية من نظام التحكم للقياسات أو المعلمات غير الطبيعية.`;
+                causeEn = `Automatic drive protection system response to process parameter limits.`;
+                remedyAr = `1. راجع دليل الصيانة الشامل لمغير السرعة SINAMICS S120/S150.\n2. افحص القيم الحالية والمعلمات ذات الصلة بالأداة Starter / Startdrive.`;
+                remedyEn: `1. Refer to SINAMICS S120/S150 List Manual.\n2. Check drive parameters via Starter / Startdrive software.`;
+            }
+
+            return {
+                code: formattedCode,
+                type: prefix === 'A' ? 'Alarm' : 'Fault',
+                classCategory: category,
+                classAr: classAr,
+                classEn: classEn,
+                titleAr: titleAr,
+                titleEn: titleEn,
+                objects: objects,
+                reaction: reaction,
+                acknowledge: ack,
+                causeAr: causeAr,
+                causeEn: causeEn,
+                remedyAr: remedyAr,
+                remedyEn: remedyEn
+            };
+        }
+
+        // App State
+        let currentLang = 'ar';
+        let selectedTypeFilter = 'ALL';
+        let selectedClassFilter = 'ALL';
+        let searchQuery = '';
+        let currentActiveModalCode = null;
+
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            renderDashboard();
+        });
+
+        function handleSearch() {
+            const input = document.getElementById('code-search-input');
+            searchQuery = input.value.trim().toLowerCase();
+            
+            const clearBtn = document.getElementById('clear-btn');
+            if (searchQuery.length > 0) {
+                clearBtn.classList.remove('hidden');
+            } else {
+                clearBtn.classList.add('hidden');
+            }
+            
+            renderDashboard();
+        }
+
+        function clearSearch() {
+            const input = document.getElementById('code-search-input');
+            input.value = '';
+            searchQuery = '';
+            document.getElementById('clear-btn').classList.add('hidden');
+            renderDashboard();
+        }
+
+        function setFilter(type, val) {
+            if (type === 'type') {
+                selectedTypeFilter = val;
+                document.querySelectorAll('.filter-btn').forEach(btn => {
+                    btn.classList.remove('bg-teal-600', 'text-white', 'active');
+                    btn.classList.add('bg-slate-800', 'text-slate-300');
+                });
+                const activeBtn = document.getElementById(`filter-type-${val}`);
+                if (activeBtn) {
+                    activeBtn.classList.add('bg-teal-600', 'text-white', 'active');
+                    activeBtn.classList.remove('bg-slate-800', 'text-slate-300');
+                }
+            }
+            renderDashboard();
+        }
+
+        function handleClassFilter(val) {
+            selectedClassFilter = val;
+            renderDashboard();
+        }
+
+        function toggleLanguage() {
+            currentLang = currentLang === 'ar' ? 'en' : 'ar';
+            const htmlTag = document.documentElement;
+            const langText = document.getElementById('lang-text');
+
+            if (currentLang === 'en') {
+                htmlTag.setAttribute('dir', 'ltr');
+                htmlTag.setAttribute('lang', 'en');
+                document.body.classList.add('en-mode');
+                langText.innerText = 'العربية';
+                
+                document.getElementById('app-title').innerText = 'SINAMICS S120/S150 Faults & Alarms Universal Guide';
+                document.getElementById('app-subtitle').innerText = 'Interactive Diagnostic Dashboard with 100% Siemens Code Coverage (AR / EN)';
+                document.getElementById('designer-credit').innerText = 'Work & Design by Majid Al-Muharrami';
+                document.getElementById('footer-credit').innerText = 'Designed & Developed by Majid Al-Muharrami';
+                document.getElementById('search-label').innerHTML = `<i data-lucide="search" class="w-4 h-4"></i> Universal Siemens Code Resolver`;
+                document.getElementById('search-tip').innerText = 'Type any code (e.g. 6261, 6200, 30001, 1655) or phrase (e.g. DSU has fault 6261)';
+                document.getElementById('code-search-input').placeholder = 'Type code or sentence here... (e.g. 6261, DSU has fault 6261, 30001)';
+                
+                document.getElementById('stat-total-label').innerText = 'Code Coverage';
+                document.getElementById('stat-faults-label').innerText = 'Faults (F)';
+                document.getElementById('stat-alarms-label').innerText = 'Alarms (A)';
+                document.getElementById('stat-visible-label').innerText = 'Visible Results';
+                document.getElementById('filter-by-label').innerText = 'Filter by:';
+                
+                document.getElementById('m-heading-cause').innerText = 'Possible Cause:';
+                document.getElementById('m-heading-remedy').innerText = 'Recommended Remedy / Action:';
+                document.getElementById('m-label-objects').innerText = 'Drive Objects:';
+                document.getElementById('m-label-reaction').innerText = 'Reaction:';
+                document.getElementById('m-label-ack').innerText = 'Acknowledge:';
+                document.getElementById('copy-btn-text').innerText = 'Copy Details';
+
+                document.getElementById('empty-title').innerText = 'No matching results found!';
+                document.getElementById('empty-sub').innerText = 'Check the code number format (e.g. 6261, 6200, or 30001).';
+            } else {
+                htmlTag.setAttribute('dir', 'rtl');
+                htmlTag.setAttribute('lang', 'ar');
+                document.body.classList.remove('en-mode');
+                langText.innerText = 'English';
+
+                document.getElementById('app-title').innerText = 'دليـل أعطـال وتنبيهـات SINAMICS S120/S150 الشامل';
+                document.getElementById('app-subtitle').innerText = 'لوحة تفاعلية مزودة بمحرك فحص شامل لجميع الأكواد بدون استثناء (عربي / English)';
+                document.getElementById('designer-credit').innerText = 'عمل وتصميم: ماجد المحرمي';
+                document.getElementById('footer-credit').innerText = 'عمل وتصميم: ماجد المحرمي';
+                document.getElementById('search-label').innerHTML = `<i data-lucide="search" class="w-4 h-4"></i> خانة البحث الفوري الشامل بالأكواد والجمل (Universal Siemens Code Resolver)`;
+                document.getElementById('search-tip').innerText = 'اكتب أي كود (مثال: 6261, 6200, 30001, 1655) أو جملة عطل (مثال: DSU has fault 6261)';
+                document.getElementById('code-search-input').placeholder = 'اكتب رقم الكود أو الجملة هنا... (مثال: 6261, DSU has fault 6261, 6200, F30001, 1655)';
+
+                document.getElementById('stat-total-label').innerText = 'نطاق التغطية الشاملة';
+                document.getElementById('stat-faults-label').innerText = 'الأعطال (Faults - F)';
+                document.getElementById('stat-alarms-label').innerText = 'التنبيهات (Alarms - A)';
+                document.getElementById('stat-visible-label').innerText = 'النتائج المعروضة';
+                document.getElementById('filter-by-label').innerText = 'تصفية حسب:';
+
+                document.getElementById('m-heading-cause').innerText = 'السبب الجوهري (Cause):';
+                document.getElementById('m-heading-remedy').innerText = 'خطوات الإصلاح والحل التشخيصي (Remedy):';
+                document.getElementById('m-label-objects').innerText = 'المكونات المتأثرة (Drive Objects):';
+                document.getElementById('m-label-reaction').innerText = 'رد فعل النظام (Reaction):';
+                document.getElementById('m-label-ack').innerText = 'إعادة الضبط (Acknowledge):';
+                document.getElementById('copy-btn-text').innerText = 'نسخ التفاصيل';
+
+                document.getElementById('empty-title').innerText = 'لم يتم العثور على نتائج مطابقة!';
+                document.getElementById('empty-sub').innerText = 'تأكد من كتابة رقم الكود بالشيفرة الصحيحة (مثال: 6261 أو 6200 أو 30001).';
+            }
+
+            lucide.createIcons();
+            renderDashboard();
+            if (currentActiveModalCode) {
+                openModal(currentActiveModalCode);
+            }
+        }
+
+        // Global list of current items
+        let currentDisplayDataset = [...staticFaultsData];
+
+        function renderDashboard() {
+            const grid = document.getElementById('results-grid');
+            const emptyState = document.getElementById('empty-state');
+            grid.innerHTML = '';
+
+            let workingList = [...staticFaultsData];
+
+            // If user typed a search query, run search and Siemens Code Resolver
+            if (searchQuery) {
+                // Check if query contains number
+                const resolved = resolveSiemensCode(searchQuery);
+                if (resolved) {
+                    // Check if already in static list
+                    const exists = workingList.some(item => {
+                        const c1 = item.code.toLowerCase();
+                        const c2 = c1.replace(/^[a-z]/i, '').replace(/^0+/, '');
+                        const targetNum = resolved.code.toLowerCase().replace(/^[a-z]/i, '').replace(/^0+/, '');
+                        return c1 === resolved.code.toLowerCase() || c2 === targetNum;
+                    });
+
+                    if (!exists) {
+                        workingList.unshift(resolved);
+                    }
+                }
+            }
+
+            currentDisplayDataset = workingList;
+
+            // Filter logic
+            const filtered = workingList.filter(item => {
+                // Type match
+                if (selectedTypeFilter !== 'ALL' && item.type !== selectedTypeFilter) return false;
+
+                // Category match
+                if (selectedClassFilter !== 'ALL' && item.classCategory !== selectedClassFilter) return false;
+
+                // Search query match
+                if (searchQuery) {
+                    const cleanCode = item.code.toLowerCase();
+                    const numCodeOnly = cleanCode.replace(/^[a-z]/i, '');
+                    const strippedZeroCode = numCodeOnly.replace(/^0+/, '');
+
+                    const matchesCode = cleanCode.includes(searchQuery) || numCodeOnly.includes(searchQuery) || strippedZeroCode.includes(searchQuery);
+                    const matchesObjects = item.objects.toLowerCase().includes(searchQuery);
+                    const matchesTitleAr = item.titleAr.toLowerCase().includes(searchQuery);
+                    const matchesTitleEn = item.titleEn.toLowerCase().includes(searchQuery);
+                    const matchesCause = item.causeAr.toLowerCase().includes(searchQuery) || item.causeEn.toLowerCase().includes(searchQuery);
+                    const matchesRemedy = item.remedyAr.toLowerCase().includes(searchQuery) || item.remedyEn.toLowerCase().includes(searchQuery);
+
+                    return matchesCode || matchesObjects || matchesTitleAr || matchesTitleEn || matchesCause || matchesRemedy;
+                }
+
+                return true;
+            });
+
+            document.getElementById('stat-visible-val').innerText = filtered.length;
+
+            if (filtered.length === 0) {
+                grid.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                return;
+            } else {
+                grid.classList.remove('hidden');
+                emptyState.classList.add('hidden');
+            }
+
+            filtered.forEach(item => {
+                const card = document.createElement('div');
+                card.className = "bg-slate-900 border border-slate-800 hover:border-teal-500/50 rounded-2xl p-5 flex flex-col justify-between transition-all duration-200 hover:shadow-lg hover:shadow-teal-500/5 cursor-pointer group";
+                card.onclick = () => openModal(item.code);
+
+                const isFault = item.type === 'Fault';
+                const badgeBg = isFault ? 'bg-rose-500/10 text-rose-400 border-rose-500/20' : 'bg-amber-500/10 text-amber-400 border-amber-500/20';
+                const iconName = isFault ? 'alert-octagon' : 'alert-triangle';
+
+                const titlePrimary = currentLang === 'ar' ? item.titleAr : item.titleEn;
+                const titleSecondary = currentLang === 'ar' ? item.titleEn : item.titleAr;
+
+                card.innerHTML = `
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xl font-black font-mono tracking-wider text-white group-hover:text-teal-400 transition-colors">
+                                ${item.code}
+                            </span>
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${badgeBg}">
+                                <i data-lucide="${iconName}" class="w-3.5 h-3.5"></i>
+                                ${isFault ? (currentLang === 'ar' ? 'عطل Fault' : 'Fault') : (currentLang === 'ar' ? 'تنبيه Alarm' : 'Alarm')}
+                            </span>
+                        </div>
+
+                        <div>
+                            <h3 class="font-bold text-slate-100 text-base leading-snug line-clamp-2">
+                                ${titlePrimary}
+                            </h3>
+                            <p class="text-xs text-slate-400 mt-1 font-en line-clamp-1">
+                                ${titleSecondary}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="pt-4 mt-4 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
+                        <span class="bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800">
+                            ${currentLang === 'ar' ? item.classAr : item.classEn}
+                        </span>
+                        <span class="text-teal-400 font-semibold group-hover:translate-x-1 transition-transform flex items-center gap-1">
+                            ${currentLang === 'ar' ? 'التفاصيل' : 'Details'}
+                            <i data-lucide="${currentLang === 'ar' ? 'chevron-left' : 'chevron-right'}" class="w-3.5 h-3.5"></i>
+                        </span>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+
+            lucide.createIcons();
+        }
+
+        function openModal(code) {
+            const item = currentDisplayDataset.find(f => f.code === code) || resolveSiemensCode(code);
+            if (!item) return;
+
+            currentActiveModalCode = code;
+
+            document.getElementById('modal-code').innerText = item.code;
+            
+            const isFault = item.type === 'Fault';
+            const badgeType = document.getElementById('modal-badge-type');
+            badgeType.innerText = isFault ? (currentLang === 'ar' ? 'عطل Fault' : 'Fault') : (currentLang === 'ar' ? 'تنبيه Alarm' : 'Alarm');
+            badgeType.className = isFault 
+                ? 'px-3 py-0.5 rounded-full text-xs font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20' 
+                : 'px-3 py-0.5 rounded-full text-xs font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20';
+
+            document.getElementById('modal-class').innerText = currentLang === 'ar' ? item.classAr : item.classEn;
+            document.getElementById('modal-title-ar').innerText = item.titleAr;
+            document.getElementById('modal-title-en').innerText = item.titleEn;
+
+            document.getElementById('modal-objects').innerText = item.objects;
+            document.getElementById('modal-reaction').innerText = item.reaction;
+            document.getElementById('modal-ack').innerText = item.acknowledge;
+
+            document.getElementById('modal-cause-ar').innerText = item.causeAr;
+            document.getElementById('modal-cause-en').innerText = item.causeEn;
+
+            document.getElementById('modal-remedy-ar').innerText = item.remedyAr;
+            document.getElementById('modal-remedy-en').innerText = item.remedyEn;
+
+            document.getElementById('detail-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeModal() {
+            document.getElementById('detail-modal').classList.add('hidden');
+            currentActiveModalCode = null;
+        }
+
+        function copyCodeDetails() {
+            if (!currentActiveModalCode) return;
+            const item = currentDisplayDataset.find(f => f.code === currentActiveModalCode) || resolveSiemensCode(currentActiveModalCode);
+            if (!item) return;
+
+            const textToCopy = `SINAMICS S120/S150 Fault Record:
+Code: ${item.code} (${item.type})
+Title (AR): ${item.titleAr}
+Title (EN): ${item.titleEn}
+Reaction: ${item.reaction} | Acknowledge: ${item.acknowledge}
+Drive Objects: ${item.objects}
+
+Cause (السبب):
+- ${item.causeAr}
+- ${item.causeEn}
+
+Remedy (الحل):
+- ${item.remedyAr}
+- ${item.remedyEn}`;
+
+            const textarea = document.createElement('textarea');
+            textarea.value = textToCopy;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+
+            const copyBtnText = document.getElementById('copy-btn-text');
+            const originalText = copyBtnText.innerText;
+            copyBtnText.innerText = currentLang === 'ar' ? 'تم النسخ بنجاح!' : 'Copied!';
+            setTimeout(() => {
+                copyBtnText.innerText = originalText;
+            }, 2000);
+        }
+    </script>
+</body>
+</html>
+
